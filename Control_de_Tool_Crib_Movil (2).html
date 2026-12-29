@@ -1,0 +1,1946 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Tool Crib" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Control de Tool Crib - Inventario y Préstamos</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js"></script>
+  <!-- QR Code Generator Library (QRCode.js) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            industrial: {
+              900: '#0f172a',
+              800: '#1e293b',
+              700: '#334155',
+              accent: '#2563eb',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Subtle fade-in for modals and tabs */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+
+    /* Toast animation */
+    @keyframes slideInRight {
+      from { opacity: 0; transform: translateX(24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .toast-enter { animation: slideInRight 0.25s ease-out forwards; }
+
+    /* Print Styles: show only the clean QR label(s) when printing */
+    @media print {
+      body * {
+        visibility: hidden !important;
+      }
+      #print-qr-area, #print-qr-area * {
+        visibility: visible !important;
+      }
+      #print-qr-area {
+        position: absolute !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        padding: 4mm !important;
+        display: block !important;
+      }
+      .qr-label-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1.5px solid #000000 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .qr-label-sticker {
+        width: 80mm !important;
+        height: 50mm !important;
+        margin: 0 auto !important;
+        border: 1.5px solid #000000 !important;
+      }
+    }
+  </style>
+  <style>
+    :root {
+      color-scheme: light;
+      box-sizing: border-box;
+    }
+    html {
+      scroll-padding-top: env(safe-area-inset-top, 0px);
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      padding-top: env(safe-area-inset-top, 0px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: #f1f5f9;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    img { max-width: 100%; }
+    [hidden]:not([hidden=until-found i]) { display: none !important; }
+    /* Evita zoom automático en iOS/Android al tocar inputs */
+    @media (max-width: 768px) {
+      input, select, textarea { font-size: 16px !important; }
+      button, label.cursor-pointer { min-height: 40px; }
+    }
+    /* Desplazamiento táctil suave en tablas y pestañas */
+    .overflow-x-auto {
+      -webkit-overflow-scrolling: touch;
+    }
+    /* Soporte universal de safe-area en modales */
+    #modal-tool > div, #modal-checkout > div, #modal-return > div,
+    #modal-confirm > div, #modal-qr > div, #modal-bulk-qr > div {
+      max-height: 90dvh;
+    }
+    /* Altura completa real en navegadores móviles */
+    .min-h-screen {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+    #cam {
+      width: 100%;
+      max-height: 60dvh;
+      object-fit: cover;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+
+  <!-- Top Navigation Header -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-900 flex items-center justify-center shadow-inner shrink-0">
+            <i class="fa-solid fa-screwdriver-wrench text-lg"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight leading-tight">Control de Tool Crib</h1>
+            <p class="text-xs text-slate-400">Inventario, Préstamos y Trazabilidad de Herramienta</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button onclick="openToolModal()" class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition shadow-sm cursor-pointer">
+            <i class="fa-solid fa-plus"></i>
+            <span>Agregar Herramienta</span>
+          </button>
+          <button onclick="openCheckoutModal()" class="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-900 text-sm font-semibold px-3.5 py-2 rounded-lg transition shadow-sm cursor-pointer">
+            <i class="fa-solid fa-hand-holding-hand"></i>
+            <span>Registrar Préstamo</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 space-y-6">
+
+    <!-- KPI Dashboard Cards -->
+    <section aria-label="Indicadores clave" class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+      <!-- Total Herramientas -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Unidades</span>
+          <span class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+            <i class="fa-solid fa-toolbox text-sm"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpi-total-units" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+          <span id="kpi-total-skus" class="text-xs text-slate-500 font-medium">0 códigos</span>
+        </div>
+      </div>
+
+      <!-- Disponibles -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-emerald-700 uppercase tracking-wider">Disponibles</span>
+          <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+            <i class="fa-solid fa-circle-check text-sm"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpi-available" class="text-2xl sm:text-3xl font-bold text-emerald-700">0</span>
+          <span class="text-xs text-slate-500">en almacén</span>
+        </div>
+      </div>
+
+      <!-- En Préstamo -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-blue-700 uppercase tracking-wider">En Préstamo</span>
+          <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+            <i class="fa-solid fa-arrow-right-from-bracket text-sm"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpi-checked-out" class="text-2xl sm:text-3xl font-bold text-blue-700">0</span>
+          <span id="kpi-active-loans" class="text-xs text-slate-500">0 vales activos</span>
+        </div>
+      </div>
+
+      <!-- En Mantenimiento / Dañadas -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-amber-700 uppercase tracking-wider">Mantenimiento</span>
+          <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+            <i class="fa-solid fa-wrench text-sm"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpi-maintenance" class="text-2xl sm:text-3xl font-bold text-amber-700">0</span>
+          <span class="text-xs text-slate-500">o dañadas</span>
+        </div>
+      </div>
+
+      <!-- Alertas de Stock Bajo -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between col-span-2 lg:col-span-1">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold text-rose-700 uppercase tracking-wider">Stock Bajo</span>
+          <span class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center">
+            <i class="fa-solid fa-triangle-exclamation text-sm"></i>
+          </span>
+        </div>
+        <div class="flex items-baseline gap-2">
+          <span id="kpi-low-stock" class="text-2xl sm:text-3xl font-bold text-rose-700">0</span>
+          <span class="text-xs text-slate-500">alertas activas</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <section class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="border-b border-slate-200 px-4 sm:px-6 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+        <nav class="flex -mb-px space-x-1 sm:space-x-6 overflow-x-auto" aria-label="Pestañas de navegación">
+          <button id="tab-btn-scan" onclick="switchTab('scan')" class="tab-btn whitespace-nowrap py-3.5 px-2 border-b-2 font-semibold text-sm flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-camera"></i><span>Escanear</span>
+          </button>
+          <button id="tab-btn-inventory" onclick="switchTab('inventory')" class="tab-btn whitespace-nowrap py-3.5 px-2 border-b-2 font-semibold text-sm flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-boxes-stacked"></i>
+            <span>Inventario</span>
+          </button>
+          <button id="tab-btn-checkouts" onclick="switchTab('checkouts')" class="tab-btn whitespace-nowrap py-3.5 px-2 border-b-2 font-semibold text-sm flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-right-left"></i>
+            <span>Préstamos / Salidas</span>
+            <span id="badge-active-loans" class="ml-1 inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-blue-100 text-blue-700">0</span>
+          </button>
+          <button id="tab-btn-history" onclick="switchTab('history')" class="tab-btn whitespace-nowrap py-3.5 px-2 border-b-2 font-semibold text-sm flex items-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-clock-rotate-left"></i>
+            <span>Historial</span>
+          </button>
+        </nav>
+        <div class="py-2 flex items-center gap-2">
+          <button onclick="exportInventoryCSV()" class="text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-300 hover:bg-slate-50 px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer" title="Exportar inventario a CSV">
+            <i class="fa-solid fa-file-csv text-emerald-600"></i>
+            <span class="hidden sm:inline">Exportar Inventario</span>
+          </button>
+          <button onclick="exportHistoryCSV()" class="text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-300 hover:bg-slate-50 px-2.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5 cursor-pointer" title="Exportar historial a CSV">
+            <i class="fa-solid fa-download text-blue-600"></i>
+            <span class="hidden sm:inline">Exportar Historial</span>
+          </button>
+        </div>
+      </div>
+
+
+      <div id="tab-scan" class="hidden p-4 sm:p-6 space-y-4 max-w-xl mx-auto">
+        <div class="flex flex-wrap gap-2">
+          <button id="cam-btn" onclick="toggleCamera()" class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer bg-slate-900 text-white">Encender cámara</button>
+          <label class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer border border-slate-300 inline-flex items-center">Tomar foto del QR<input type="file" accept="image/*" capture="environment" class="sr-only" onchange="scanPhoto(this)"/></label>
+          <label class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer border border-slate-300 inline-flex items-center">Subir imagen QR<input type="file" accept="image/*" class="sr-only" onchange="scanPhoto(this)"/></label>
+        </div>
+        <video id="cam" class="hidden w-full rounded-xl bg-black" playsinline webkit-playsinline autoplay muted></video>
+        <p id="scan-msg" role="status" class="text-sm font-medium text-slate-700"></p>
+        <form onsubmit="event.preventDefault();selectScanned(document.getElementById('scan-code').value)" class="flex gap-2">
+          <input id="scan-code" aria-label="Código" placeholder="O escriba el código: TC-001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/>
+          <button class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer border border-slate-300">Buscar</button>
+        </form>
+        <div id="scan-panel" class="hidden border-2 border-slate-900 rounded-xl p-4 space-y-3">
+          <div id="scan-info"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div><label for="sc-qty" class="block text-xs font-semibold text-slate-700 mb-1">Cantidad</label><input id="sc-qty" type="number" min="1" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div>
+            <div><label for="sc-emp" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del empleado</label><input id="sc-emp"  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div>
+            <div><label for="sc-badge" class="block text-xs font-semibold text-slate-700 mb-1">No. de reloj</label><input id="sc-badge"  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div>
+            <div><label for="sc-dept" class="block text-xs font-semibold text-slate-700 mb-1">Departamento / línea</label><input id="sc-dept"  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="scanMove('consume')" class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer bg-rose-600 text-white">Descontar (no regresa)</button>
+            <button onclick="scanMove('loan')" class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer bg-amber-500 text-slate-900">Prestar (se devuelve)</button>
+            <button onclick="scanMove('in')" class="px-4 py-2.5 text-sm font-semibold rounded-lg cursor-pointer bg-emerald-600 text-white">Entrada</button>
+          </div>
+          <div id="scan-loans" class="space-y-2"></div>
+        </div>
+        <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
+          <p class="font-semibold">Sobre el código QR</p>
+          <p>Contiene la descripción del material, su código, ubicación y unidad. No incluye la existencia, así que la etiqueta no se vence con cada movimiento.</p>
+          <p>Es texto simple: la cámara del teléfono lo lee sin app ni inicio de sesión. En iPhone, según la versión, puede mostrarlo como búsqueda. Pruebe una etiqueta en iPhone y Android antes de imprimir muchas. Para descontar, escanéelo desde esta pestaña.</p>
+        </div>
+      </div>
+      <!-- TAB 1: INVENTARIO -->
+      <div id="tab-inventory" class="p-4 sm:p-6 space-y-4 animate-fade-in">
+        <!-- Filters Bar -->
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="inv-search" oninput="renderInventory()" placeholder="Buscar por nombre, código, marca o ubicación..." class="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white" />
+          </div>
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
+            <select id="inv-category-filter" onchange="renderInventory()" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[160px]">
+              <option value="">Todas las categorías</option>
+            </select>
+            <select id="inv-status-filter" onchange="renderInventory()" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[160px]">
+              <option value="">Todos los estados</option>
+              <option value="Disponible">Disponible</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+              <option value="Baja">Baja</option>
+              <option value="LOW_STOCK">⚠ Solo Stock Bajo</option>
+            </select>
+            <button onclick="openToolModal()" class="inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition whitespace-nowrap cursor-pointer">
+              <i class="fa-solid fa-plus"></i>
+              <span>+ Agregar Herramienta</span>
+            </button>
+            <button onclick="openBulkQRModal()" class="inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition whitespace-nowrap cursor-pointer" title="Generar hoja imprimible con etiquetas QR de las herramientas visibles">
+              <i class="fa-solid fa-qrcode"></i>
+              <span>Imprimir Etiquetas QR</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Inventory Table -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left font-semibold">Código</th>
+                <th class="px-4 py-3 text-left font-semibold">Herramienta</th>
+                <th class="px-4 py-3 text-left font-semibold hidden md:table-cell">Categoría</th>
+                <th class="px-4 py-3 text-left font-semibold hidden sm:table-cell">Ubicación</th>
+                <th class="px-4 py-3 text-left font-semibold min-w-[150px]">Disponibles / Total</th>
+                <th class="px-4 py-3 text-left font-semibold">Estado</th>
+                <th class="px-4 py-3 text-right font-semibold">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="inventory-tbody" class="bg-white divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div id="inventory-empty" class="hidden text-center py-10 text-slate-500">
+          <i class="fa-solid fa-box-open text-3xl mb-2 text-slate-300"></i>
+          <p class="text-sm font-medium">No se encontraron herramientas con los filtros actuales.</p>
+        </div>
+      </div>
+
+      <!-- TAB 2: PRÉSTAMOS / SALIDAS -->
+      <div id="tab-checkouts" class="hidden p-4 sm:p-6 space-y-4 animate-fade-in">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="loan-search" oninput="renderCheckouts()" placeholder="Buscar por herramienta, empleado, gafete o línea..." class="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" />
+          </div>
+          <button onclick="openCheckoutModal()" class="inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-900 text-sm font-semibold px-4 py-2 rounded-lg transition shadow-sm cursor-pointer">
+            <i class="fa-solid fa-plus"></i>
+            <span>+ Registrar Préstamo</span>
+          </button>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left font-semibold">Folio / Fecha Salida</th>
+                <th class="px-4 py-3 text-left font-semibold">Herramienta</th>
+                <th class="px-4 py-3 text-center font-semibold">Cant.</th>
+                <th class="px-4 py-3 text-left font-semibold">Empleado</th>
+                <th class="px-4 py-3 text-left font-semibold hidden md:table-cell">Depto / Línea</th>
+                <th class="px-4 py-3 text-left font-semibold hidden lg:table-cell">Devolución Est.</th>
+                <th class="px-4 py-3 text-left font-semibold hidden sm:table-cell">Condición Salida</th>
+                <th class="px-4 py-3 text-right font-semibold">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="checkouts-tbody" class="bg-white divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div id="checkouts-empty" class="hidden text-center py-10 text-slate-500">
+          <i class="fa-solid fa-circle-check text-3xl mb-2 text-emerald-400"></i>
+          <p class="text-sm font-medium">No hay préstamos activos en este momento. Todas las herramientas están en almacén.</p>
+        </div>
+      </div>
+
+      <!-- TAB 3: HISTORIAL -->
+      <div id="tab-history" class="hidden p-4 sm:p-6 space-y-4 animate-fade-in">
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="hist-search" oninput="renderHistory()" placeholder="Buscar en el historial por herramienta, empleado o notas..." class="w-full pl-9 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" />
+          </div>
+          <div class="flex gap-2">
+            <select id="hist-type-filter" onchange="renderHistory()" class="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 min-w-[180px]">
+              <option value="">Todos los movimientos</option>
+              <option value="PRÉSTAMO">Préstamos (Salidas)</option>
+              <option value="DEVOLUCIÓN">Devoluciones (Entradas)</option>
+              <option value="SALIDA">Salidas por consumo</option>
+              <option value="ENTRADA">Entradas</option>
+              <option value="ALTA">Altas de herramienta</option>
+              <option value="EDICIÓN">Ediciones / Ajustes</option>
+              <option value="BAJA">Eliminaciones</option>
+            </select>
+            <button onclick="exportHistoryCSV()" class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-sm font-medium px-3.5 py-2 rounded-lg transition whitespace-nowrap cursor-pointer">
+              <i class="fa-solid fa-file-csv"></i>
+              <span>CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider">
+              <tr>
+                <th class="px-4 py-3 text-left font-semibold whitespace-nowrap">Fecha / Hora</th>
+                <th class="px-4 py-3 text-left font-semibold">Tipo</th>
+                <th class="px-4 py-3 text-left font-semibold">Herramienta</th>
+                <th class="px-4 py-3 text-center font-semibold">Cant.</th>
+                <th class="px-4 py-3 text-left font-semibold">Empleado / Responsable</th>
+                <th class="px-4 py-3 text-left font-semibold">Condición / Notas</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="bg-white divide-y divide-slate-200">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+        <div id="history-empty" class="hidden text-center py-10 text-slate-500">
+          <i class="fa-solid fa-clock-rotate-left text-3xl mb-2 text-slate-300"></i>
+          <p class="text-sm font-medium">No hay registros en el historial que coincidan con tu búsqueda.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
+      <div>
+        <span class="font-semibold text-slate-700">Control de Tool Crib</span> — <span id="storage-note">Los datos se guardan en este navegador.</span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="openResetModal()" class="only-local text-rose-600 hover:text-rose-700 font-medium hover:underline inline-flex items-center gap-1 cursor-pointer">
+          <i class="fa-solid fa-rotate-left"></i>
+          <span>Restablecer datos de ejemplo</span>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL: Agregar / Editar Herramienta -->
+  <div id="modal-tool" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto animate-fade-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white z-10">
+        <h2 id="modal-tool-title" class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-toolbox text-blue-600"></i>
+          <span>Agregar Herramienta</span>
+        </h2>
+        <button onclick="closeModal('modal-tool')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="form-tool" onsubmit="saveTool(event)" class="p-6 space-y-4">
+        <input type="hidden" id="tool-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="tool-code" class="block text-xs font-semibold text-slate-700 mb-1">Código / ID <span class="text-rose-500">*</span></label>
+            <input type="text" id="tool-code" required placeholder="Ej. TC-001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 uppercase" />
+          </div>
+          <div>
+            <label for="tool-category" class="block text-xs font-semibold text-slate-700 mb-1">Categoría <span class="text-rose-500">*</span></label>
+            <select id="tool-category" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="Herramienta Eléctrica">Herramienta Eléctrica</option>
+              <option value="Medición y Metrología">Medición y Metrología</option>
+              <option value="Herramienta Manual">Herramienta Manual</option>
+              <option value="Torque y Apriete">Torque y Apriete</option>
+              <option value="Electrónica / Pruebas">Electrónica / Pruebas</option>
+              <option value="Corte y Desbaste">Corte y Desbaste</option>
+              <option value="Neumática">Neumática</option>
+              <option value="Seguridad / EPP">Seguridad / EPP</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="tool-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre de la Herramienta <span class="text-rose-500">*</span></label>
+          <input type="text" id="tool-name" required placeholder="Ej. Taladro inalámbrico 20V" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div>
+          <label for="tool-description" class="block text-xs font-semibold text-slate-700 mb-1">Descripción del Material <span class="text-rose-500">*</span></label>
+          <textarea id="tool-description" required rows="2" placeholder="Ej. Taladro rotomartillo inalámbrico con broquero de 1/2&quot;, 2 baterías de litio 20V y cargador rápido." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="tool-unit" class="block text-xs font-semibold text-slate-700 mb-1">Unidad</label>
+<select id="tool-unit" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"><option>pza</option><option>caja</option><option>juego</option><option>par</option><option>m</option><option>kg</option><option>L</option></select>
+</div><div>
+<label for="tool-brand" class="block text-xs font-semibold text-slate-700 mb-1">Marca / Modelo</label>
+            <input type="text" id="tool-brand" placeholder="Ej. DeWalt DCD777" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="tool-location" class="block text-xs font-semibold text-slate-700 mb-1">Ubicación / Rack <span class="text-rose-500">*</span></label>
+            <input type="text" id="tool-location" required placeholder="Ej. Rack A - Nivel 2" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="tool-total" class="block text-xs font-semibold text-slate-700 mb-1">Stock Total <span class="text-rose-500">*</span></label>
+            <input type="number" id="tool-total" required min="0" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="tool-min" class="block text-xs font-semibold text-slate-700 mb-1">Stock Mínimo <span class="text-rose-500">*</span></label>
+            <input type="number" id="tool-min" required min="0" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          </div>
+          <div>
+            <label for="tool-status" class="block text-xs font-semibold text-slate-700 mb-1">Estado <span class="text-rose-500">*</span></label>
+            <select id="tool-status" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white">
+              <option value="Disponible">Disponible</option>
+              <option value="Mantenimiento">Mantenimiento</option>
+              <option value="Baja">Baja</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="tool-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notas / Observaciones</label>
+          <textarea id="tool-notes" rows="2" placeholder="Detalles de calibración, accesorios incluidos, etc." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+          <button type="button" onclick="closeModal('modal-tool')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 shadow-sm cursor-pointer">Guardar Herramienta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Registrar Préstamo -->
+  <div id="modal-checkout" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto animate-fade-in">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 sticky top-0 bg-white z-10">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-hand-holding-hand text-amber-500"></i>
+          <span>Registrar Préstamo de Herramienta</span>
+        </h2>
+        <button onclick="closeModal('modal-checkout')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <form id="form-checkout" onsubmit="saveCheckout(event)" class="p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div class="sm:col-span-3">
+            <label for="co-tool" class="block text-xs font-semibold text-slate-700 mb-1">Herramienta Disponible <span class="text-rose-500">*</span></label>
+            <select id="co-tool" required onchange="updateCheckoutMaxQty()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+          <div>
+            <label for="co-qty" class="block text-xs font-semibold text-slate-700 mb-1">Cantidad <span class="text-rose-500">*</span></label>
+            <input type="number" id="co-qty" required min="1" value="1" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="co-employee" class="block text-xs font-semibold text-slate-700 mb-1">Nombre del Empleado <span class="text-rose-500">*</span></label>
+            <input type="text" id="co-employee" required placeholder="Ej. Carlos Méndez" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label for="co-badge" class="block text-xs font-semibold text-slate-700 mb-1">No. de Empleado / Reloj <span class="text-rose-500">*</span></label>
+            <input type="text" id="co-badge" required placeholder="Ej. 45821" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="co-dept" class="block text-xs font-semibold text-slate-700 mb-1">Departamento / Línea <span class="text-rose-500">*</span></label>
+            <input type="text" id="co-dept" required placeholder="Ej. Línea 3 - Ensamble" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+          <div>
+            <label for="co-wo" class="block text-xs font-semibold text-slate-700 mb-1">Orden de Trabajo (Opcional)</label>
+            <input type="text" id="co-wo" placeholder="Ej. OT-2026-114" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="co-date-out" class="block text-xs font-semibold text-slate-700 mb-1">Fecha / Hora de Préstamo <span class="text-rose-500">*</span></label>
+            <input type="datetime-local" id="co-date-out" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          </div>
+<div><label for="co-date-due" class="block text-xs font-semibold text-slate-700 mb-1">Devolución estimada</label><input id="co-date-due" type="datetime-local" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div>
+</div>
+<div><label for="co-cond" class="block text-xs font-semibold text-slate-700 mb-1">Condición de salida</label><select id="co-cond" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"><option>Buena</option><option>Con detalles</option><option>Dañada</option></select></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal('modal-checkout')" class="px-4 py-2 text-sm border border-slate-300 rounded-lg cursor-pointer">Cancelar</button><button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-amber-600 rounded-lg cursor-pointer">Registrar préstamo</button></div>
+</form></div></div>
+
+  <div id="modal-return" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900">Registrar devolución</h2><p id="rt-info" class="text-sm text-slate-600"></p><form onsubmit="saveReturn(event)" class="space-y-3"><input type="hidden" id="rt-id"/><div><label for="rt-qty" class="block text-xs font-semibold text-slate-700 mb-1">Cantidad que regresa</label><input id="rt-qty" type="number" min="1" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div><div><label for="rt-cond" class="block text-xs font-semibold text-slate-700 mb-1">Condición</label><select id="rt-cond" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"><option>Buena</option><option>Con detalles</option><option>Dañada</option></select></div><div><label for="rt-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notas</label><input id="rt-notes"  class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"/></div><div class="flex justify-end gap-2"><button type="button" onclick="closeModal('modal-return')" class="px-4 py-2 text-sm border border-slate-300 rounded-lg cursor-pointer">Cancelar</button><button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg cursor-pointer">Registrar devolución</button></div></form>
+    </div>
+  </div>
+  <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <h2 class="text-lg font-bold text-slate-900"><span id="confirm-title"></span></h2><p id="confirm-message" class="text-sm text-slate-600"></p><div class="flex justify-end gap-2"><button onclick="closeModal('modal-confirm')" class="px-4 py-2 text-sm border border-slate-300 rounded-lg cursor-pointer">Cancelar</button><button id="confirm-action-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 rounded-lg cursor-pointer">Confirmar</button></div>
+    </div>
+  </div>
+  <!-- MODAL: Etiqueta QR Individual -->
+  <div id="modal-qr" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg animate-fade-in overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <i class="fa-solid fa-qrcode text-slate-900"></i>
+          <span>Etiqueta QR de Material (80×50 mm)</span>
+        </h2>
+        <button onclick="closeModal('modal-qr')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 space-y-5 bg-slate-50">
+        <!-- Printable Thermal Sticker Preview (80mm x 50mm aspect ratio) -->
+        <div class="flex justify-center">
+          <div id="qr-single-label" class="qr-label-card qr-label-sticker bg-white border-2 border-slate-900 rounded-lg p-3 w-full max-w-[380px] flex items-center gap-3.5 shadow-sm text-slate-900">
+            <div id="qr-code-container" class="bg-white p-1 border border-slate-300 rounded shrink-0 flex items-center justify-center w-[132px] h-[132px]"></div>
+            <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch text-left">
+              <div>
+                <div class="text-[9px] font-extrabold uppercase tracking-widest text-slate-500 border-b border-slate-900 pb-0.5 mb-1">TOOL CRIB · ETIQUETA</div>
+                <h3 id="qr-tool-name" class="text-sm font-extrabold text-slate-900 leading-tight line-clamp-2">-</h3>
+                <p id="qr-tool-description" class="text-[11px] text-slate-700 leading-snug mt-1 line-clamp-3">-</p>
+              </div>
+              <div class="pt-1.5 border-t border-slate-200 flex items-center justify-between gap-2 mt-1">
+                <span class="font-mono text-xs font-extrabold bg-slate-900 text-white px-2 py-0.5 rounded tracking-wider shrink-0" id="qr-tool-code">-</span>
+                <span class="text-[10px] font-semibold text-slate-700 truncate" id="qr-tool-location">-</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-600 text-center">
+          <i class="fa-solid fa-mobile-screen-button mr-1"></i>
+          Al escanear este QR con la cámara del teléfono, se muestra directamente la descripción del material, código, categoría y ubicación.
+        </p>
+        <div class="flex flex-wrap items-center justify-center gap-2 pt-2 border-t border-slate-200">
+          <button type="button" onclick="downloadSingleQR()" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-slate-900 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition cursor-pointer">
+            <i class="fa-solid fa-download"></i>
+            <span>Descargar Etiqueta (PNG)</span>
+          </button>
+          <button type="button" onclick="printSingleQR()" class="only-local flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition shadow-sm cursor-pointer">
+            <i class="fa-solid fa-print"></i>
+            <span>Imprimir Etiqueta</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Hoja de Etiquetas QR (Múltiples) -->
+  <div id="modal-bulk-qr" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col animate-fade-in overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-white">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i class="fa-solid fa-print text-slate-800"></i>
+            <span>Hoja de Etiquetas QR para Imprimir</span>
+          </h2>
+          <p class="text-xs text-slate-500">Se muestran las herramientas actualmente visibles en el inventario (listas para recortar y pegar).</p>
+        </div>
+        <button onclick="closeModal('modal-bulk-qr')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto flex-1 bg-slate-50">
+        <div id="bulk-qr-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+      <div class="px-6 py-4 border-t border-slate-200 bg-white flex items-center justify-end gap-2">
+        <button type="button" onclick="closeModal('modal-bulk-qr')" class="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 cursor-pointer">Cerrar</button>
+        <button type="button" onclick="printBulkQR()" class="only-local inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm cursor-pointer">
+          <i class="fa-solid fa-print"></i>
+          <span>Imprimir Hoja Completa</span>
+        </button>
+        <button type="button" onclick="downloadBulkPDF()" class="px-4 py-2 text-sm font-semibold border border-slate-300 rounded-lg cursor-pointer">Descargar PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Print Area (used by @media print) -->
+  <div id="print-qr-area" class="hidden"></div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <script>
+    // =========================================================================
+    // DATA & PERSISTENCE (localStorage)
+    // =========================================================================
+    const STORAGE_KEY = 'toolcrib_app_data_v1';
+
+    function getDefaultData() {
+      const now = new Date();
+      const hoursAgo = (h) => new Date(now.getTime() - h * 3600000).toISOString();
+      const hoursAhead = (h) => new Date(now.getTime() + h * 3600000).toISOString();
+
+      return {
+        tools: [
+          {
+            id: 't-1',
+            code: 'TC-001',
+            name: 'Taladro inalámbrico 20V Brushless',
+            description: 'Taladro rotomartillo 1/2" con 2 baterías de litio 20V, cargador rápido y maletín.',
+            category: 'Herramienta Eléctrica',
+            brand: 'DeWalt DCD791',
+            location: 'Rack A - Nivel 1',
+            totalStock: 6,
+            availableStock: 4,
+            minStock: 2,
+            status: 'Disponible',
+            notes: 'Incluye 2 baterías y cargador rápido.'
+          },
+          {
+            id: 't-2',
+            code: 'TC-002',
+            name: 'Vernier digital 6" (150 mm)',
+            description: 'Calibrador pie de rey digital en acero inoxidable, lectura en mm/pulgadas, precisión 0.01 mm.',
+            category: 'Medición y Metrología',
+            brand: 'Mitutoyo 500-196-30',
+            location: 'Gaveta B - Estación Metrología',
+            totalStock: 5,
+            availableStock: 4,
+            minStock: 2,
+            status: 'Disponible',
+            notes: 'Calibración vigente hasta agosto 2027.'
+          },
+          {
+            id: 't-3',
+            code: 'TC-003',
+            name: 'Torquímetro de trueno 1/2" (20-150 ft-lb)',
+            description: 'Llave dinamométrica calibrada cuadro 1/2" para apriete controlado en ensamble.',
+            category: 'Torque y Apriete',
+            brand: 'Snap-on QD3R150',
+            location: 'Rack C - Nivel 2',
+            totalStock: 3,
+            availableStock: 2,
+            minStock: 2,
+            status: 'Disponible',
+            notes: 'No usar como matraca para aflojar.'
+          },
+          {
+            id: 't-4',
+            code: 'TC-004',
+            name: 'Juego de llaves Allen métricas (9 pzas)',
+            description: 'Set de llaves hexagonales de acero cromo-vanadio punta bola de 1.5 mm a 10 mm.',
+            category: 'Herramienta Manual',
+            brand: 'Wera Hex-Plus',
+            location: 'Tablero 1 - Gancho 4',
+            totalStock: 8,
+            availableStock: 8,
+            minStock: 3,
+            status: 'Disponible',
+            notes: 'Medidas de 1.5 mm a 10 mm.'
+          },
+          {
+            id: 't-5',
+            code: 'TC-005',
+            name: 'Multímetro digital True-RMS',
+            description: 'Multímetro industrial para medición de voltaje AC/DC, corriente, resistencia y temperatura.',
+            category: 'Electrónica / Pruebas',
+            brand: 'Fluke 87V',
+            location: 'Gaveta D - Nivel 1',
+            totalStock: 4,
+            availableStock: 4,
+            minStock: 2,
+            status: 'Disponible',
+            notes: 'Incluye puntas de prueba y termopar.'
+          },
+          {
+            id: 't-6',
+            code: 'TC-006',
+            name: 'Esmeriladora angular 4-1/2"',
+            description: 'Amoladora angular eléctrica 1100W para corte y desbaste ligero de metal.',
+            category: 'Corte y Desbaste',
+            brand: 'Bosch GWS 11-125',
+            location: 'Rack A - Nivel 3',
+            totalStock: 3,
+            availableStock: 1,
+            minStock: 2,
+            status: 'Mantenimiento',
+            notes: 'Revisión de carbones y guarda de seguridad.'
+          },
+          {
+            id: 't-7',
+            code: 'TC-007',
+            name: 'Pistola de impacto neumática 1/2"',
+            description: 'Llave de impacto neumática alto torque para mantenimiento mecánico pesado.',
+            category: 'Neumática',
+            brand: 'Ingersoll Rand 2235TiMAX',
+            location: 'Rack E - Nivel 2',
+            totalStock: 2,
+            availableStock: 2,
+            minStock: 1,
+            status: 'Disponible',
+            notes: 'Lubricar antes de cada turno.'
+          }
+        ],
+        loans: [
+          {
+            id: 'l-1',
+            folio: 'PR-1001',
+            toolId: 't-1',
+            toolCode: 'TC-001',
+            toolName: 'Taladro inalámbrico 20V Brushless',
+            qty: 2,
+            employee: 'Carlos Méndez',
+            badge: '45821',
+            dept: 'Línea 3 - Ensamble',
+            workOrder: 'OT-2026-104',
+            dateOut: hoursAgo(5),
+            dateDue: hoursAhead(3),
+            conditionOut: 'Buena'
+          },
+          {
+            id: 'l-2',
+            folio: 'PR-1002',
+            toolId: 't-2',
+            toolCode: 'TC-002',
+            toolName: 'Vernier digital 6" (150 mm)',
+            qty: 1,
+            employee: 'Ana López',
+            badge: '39104',
+            dept: 'Control de Calidad',
+            workOrder: 'OT-2026-108',
+            dateOut: hoursAgo(3),
+            dateDue: hoursAhead(5),
+            conditionOut: 'Buena'
+          },
+          {
+            id: 'l-3',
+            folio: 'PR-1003',
+            toolId: 't-3',
+            toolCode: 'TC-003',
+            toolName: 'Torquímetro de trueno 1/2" (20-150 ft-lb)',
+            qty: 1,
+            employee: 'Roberto Silva',
+            badge: '50217',
+            dept: 'Mantenimiento',
+            workOrder: 'OT-2026-112',
+            dateOut: hoursAgo(2),
+            dateDue: hoursAhead(6),
+            conditionOut: 'Con detalles'
+          }
+        ],
+        history: [
+          {
+            id: 'h-1',
+            date: hoursAgo(2),
+            type: 'PRÉSTAMO',
+            toolCode: 'TC-003',
+            toolName: 'Torquímetro de trueno 1/2" (20-150 ft-lb)',
+            qty: 1,
+            employee: 'Roberto Silva (#50217)',
+            notes: 'Línea: Mantenimiento · OT: OT-2026-112 · Condición: Con detalles'
+          },
+          {
+            id: 'h-2',
+            date: hoursAgo(3),
+            type: 'PRÉSTAMO',
+            toolCode: 'TC-002',
+            toolName: 'Vernier digital 6" (150 mm)',
+            qty: 1,
+            employee: 'Ana López (#39104)',
+            notes: 'Línea: Control de Calidad · OT: OT-2026-108 · Condición: Buena'
+          },
+          {
+            id: 'h-3',
+            date: hoursAgo(5),
+            type: 'PRÉSTAMO',
+            toolCode: 'TC-001',
+            toolName: 'Taladro inalámbrico 20V Brushless',
+            qty: 2,
+            employee: 'Carlos Méndez (#45821)',
+            notes: 'Línea: Línea 3 - Ensamble · OT: OT-2026-104 · Condición: Buena'
+          },
+          {
+            id: 'h-4',
+            date: hoursAgo(26),
+            type: 'DEVOLUCIÓN',
+            toolCode: 'TC-005',
+            toolName: 'Multímetro digital True-RMS',
+            qty: 1,
+            employee: 'Elena Torres (#41209)',
+            notes: 'Devuelta en condición: Buena. Puntas completas.'
+          },
+          {
+            id: 'h-5',
+            date: hoursAgo(48),
+            type: 'ALTA',
+            toolCode: 'TC-007',
+            toolName: 'Pistola de impacto neumática 1/2"',
+            qty: 2,
+            employee: 'Administrador Tool Crib',
+            notes: 'Ingreso inicial al inventario en Rack E - Nivel 2.'
+          }
+        ],
+        nextFolio: 1004
+      };
+    }
+
+    // Compartido (publicado en claude.ai) o local (archivo HTML abierto en un navegador)
+    let state = { tools: [], loans: [], history: [], nextFolio: 1001 };
+    let currentTab = 'inventory';
+    let db = null, downloads = null, shared = false, ready = false, saving = false;
+    const holder = 'tab-' + Math.random().toString(36).slice(2);
+    const PARTS = ['tools', 'loans', 'history'];
+
+    // Solo se aceptan registros bien formados; las cantidades siempre son números
+    function clean(part, items) {
+      return (Array.isArray(items) ? items : []).filter((x) => x && /^[\w-]+$/.test(x.id)).map((x) => {
+        const y = { ...x };
+        ['qty', 'totalStock', 'availableStock', 'minStock'].forEach((k) => { if (k in y) y[k] = Number(y[k]) || 0; });
+        return y;
+      });
+    }
+
+    function loadLocal() {
+      try {
+        const p = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (p && PARTS.every((k) => Array.isArray(p[k]))) return p;
+      } catch (e) { console.warn(e); }
+      return getDefaultData();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (e) { showToast('Error al guardar en el navegador.', 'error'); }
+    }
+
+    async function initStore() {
+      if (window.claude) {
+        shared = true;
+        document.querySelectorAll('.only-local').forEach((e) => { e.style.display = 'none'; });
+        [db, downloads] = await Promise.all([window.claude.use('db'), window.claude.use('downloads')]);
+        document.getElementById('storage-note').textContent = 'Inventario compartido: todos los que tienen acceso ven los mismos datos.';
+        if (!db) return showToast('Inicie sesión en claude.ai para ver el inventario.', 'error');
+        PARTS.forEach((part) => db.doc('app/' + part).onSnapshot((snap) => {
+          state[part] = clean(part, snap.exists ? snap.data().items : []);
+          if (part === 'loans') state.nextFolio = (snap.exists && Number(snap.data().nextFolio)) || 1001;
+          ready = true;
+          renderAll();
+        }, () => showToast('Se perdió el acceso al inventario. Recargue la página.', 'error')));
+      } else {
+        state = loadLocal();
+        ready = true;
+        saveState();
+        renderAll();
+      }
+    }
+
+    // Aplica un cambio sobre datos frescos. fn devuelve un texto si no se puede hacer.
+    async function mutate(fn) {
+      if (!ready || saving) { showToast('Espere un momento e intente de nuevo.', 'warning'); return false; }
+      saving = true;
+      try {
+        if (shared) {
+          const lock = db.doc('app/lock');
+          if (!(await lock.acquire({ holder, ttlMs: 5000 })).acquired) { showToast('Otra persona está guardando. Intente en unos segundos.', 'warning'); return false; }
+          for (const part of PARTS) {
+            const snap = await db.doc('app/' + part).get();
+            state[part] = clean(part, snap.exists ? snap.data().items : []);
+            if (part === 'loans') state.nextFolio = (snap.exists && Number(snap.data().nextFolio)) || 1001;
+          }
+        }
+        const before = PARTS.map((p) => JSON.stringify(state[p]));
+        const problem = fn();
+        if (problem) { showToast(problem, 'warning'); return false; }
+        state.history = state.history.slice(0, 500);
+        if (shared) {
+          for (let i = 0; i < PARTS.length; i++) {
+            const part = PARTS[i];
+            if (JSON.stringify(state[part]) === before[i]) continue;
+            await db.doc('app/' + part).set(part === 'loans' ? { items: state[part], nextFolio: state.nextFolio } : { items: state[part] });
+          }
+        } else saveState();
+        renderAll();
+        return true;
+      } catch (e) {
+        showToast(e && e.code === 'quota_exceeded' ? 'Se llenó el almacenamiento. Exporte y depure.' : 'No se guardó. Revise la conexión o su permiso para editar.', 'error');
+        return false;
+      } finally { saving = false; }
+    }
+
+    async function saveFile(filename, blob) {
+      if (shared) {
+        if (!downloads) return showToast('En esta vista no se pueden descargar archivos.', 'error');
+        try { await downloads.save({ filename, data: blob }); showToast('Descargado: ' + filename); }
+        catch (e) { showToast('No se descargó el archivo.', 'warning'); }
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function formatDateTime(iso) {
+      if (!iso) return '-';
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return iso;
+      return d.toLocaleString('es-MX', {
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function toLocalInputValue(date) {
+      const offset = date.getTimezoneOffset();
+      const local = new Date(date.getTime() - offset * 60000);
+      return local.toISOString().slice(0, 16);
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-slate-900',
+        info: 'bg-slate-800 text-white'
+      };
+      const icons = {
+        success: 'fa-circle-check',
+        error: 'fa-circle-xmark',
+        warning: 'fa-triangle-exclamation',
+        info: 'fa-circle-info'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto toast-enter flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colors[type] || colors.info}`;
+      toast.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function logHistory(type, toolCode, toolName, qty, employee, notes) {
+      state.history.unshift({
+        id: 'h-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        date: new Date().toISOString(),
+        type,
+        toolCode,
+        toolName,
+        qty,
+        employee,
+        notes
+      });
+    }
+
+    // =========================================================================
+    // NAVIGATION & RENDERING
+    // =========================================================================
+    function switchTab(tab) {
+      currentTab = tab;
+      if (tab !== 'scan') stopCamera();
+      ['scan', 'inventory', 'checkouts', 'history'].forEach((t) => {
+        const panel = document.getElementById('tab-' + t);
+        const btn = document.getElementById('tab-btn-' + t);
+        if (t === tab) {
+          panel.classList.remove('hidden');
+          btn.classList.add('border-blue-600', 'text-blue-600');
+          btn.classList.remove('border-transparent', 'text-slate-500', 'hover:text-slate-700');
+        } else {
+          panel.classList.add('hidden');
+          btn.classList.remove('border-blue-600', 'text-blue-600');
+          btn.classList.add('border-transparent', 'text-slate-500', 'hover:text-slate-700');
+        }
+      });
+      renderAll();
+    }
+
+    function renderAll() {
+      updateCategoryFilterOptions();
+      renderKPIs();
+      renderInventory();
+      renderCheckouts();
+      renderHistory();
+      renderScanPanel();
+    }
+
+    function updateCategoryFilterOptions() {
+      const select = document.getElementById('inv-category-filter');
+      const currentVal = select.value;
+      const categories = [...new Set(state.tools.map((t) => t.category))].sort();
+      select.innerHTML = `<option value="">Todas las categorías</option>` +
+        categories.map((c) => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+      select.value = categories.includes(currentVal) ? currentVal : '';
+    }
+
+    function renderKPIs() {
+      const totalUnits = state.tools.reduce((sum, t) => sum + Number(t.totalStock || 0), 0);
+      const totalAvailable = state.tools.reduce((sum, t) => sum + (t.status === 'Baja' ? 0 : Number(t.availableStock || 0)), 0);
+      const totalCheckedOut = state.loans.reduce((sum, l) => sum + Number(l.qty || 0), 0);
+      const maintenanceUnits = state.tools
+        .filter((t) => t.status === 'Mantenimiento')
+        .reduce((sum, t) => sum + Number(t.totalStock || 0), 0);
+      const lowStockCount = state.tools.filter((t) => t.status !== 'Baja' && t.availableStock <= t.minStock).length;
+
+      document.getElementById('kpi-total-units').textContent = totalUnits;
+      document.getElementById('kpi-total-skus').textContent = `${state.tools.length} códigos`;
+      document.getElementById('kpi-available').textContent = totalAvailable;
+      document.getElementById('kpi-checked-out').textContent = totalCheckedOut;
+      document.getElementById('kpi-active-loans').textContent = `${state.loans.length} vales activos`;
+      document.getElementById('kpi-maintenance').textContent = maintenanceUnits;
+      document.getElementById('kpi-low-stock').textContent = lowStockCount;
+      document.getElementById('badge-active-loans').textContent = state.loans.length;
+    }
+
+    function renderInventory() {
+      const query = (document.getElementById('inv-search').value || '').trim().toLowerCase();
+      const catFilter = document.getElementById('inv-category-filter').value;
+      const statusFilter = document.getElementById('inv-status-filter').value;
+
+      const filtered = state.tools.filter((t) => {
+        const matchesQuery = !query ||
+          t.name.toLowerCase().includes(query) ||
+          (t.description || '').toLowerCase().includes(query) ||
+          t.code.toLowerCase().includes(query) ||
+          (t.brand || '').toLowerCase().includes(query) ||
+          (t.location || '').toLowerCase().includes(query);
+        const matchesCat = !catFilter || t.category === catFilter;
+        const isLow = t.status !== 'Baja' && t.availableStock <= t.minStock;
+        const matchesStatus = !statusFilter ||
+          (statusFilter === 'LOW_STOCK' ? isLow : t.status === statusFilter);
+        return matchesQuery && matchesCat && matchesStatus;
+      });
+
+      const tbody = document.getElementById('inventory-tbody');
+      const emptyEl = document.getElementById('inventory-empty');
+
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      tbody.innerHTML = filtered.map((t) => {
+        const pct = t.totalStock > 0 ? Math.min(100, Math.round((t.availableStock / t.totalStock) * 100)) : 0;
+        const isLow = t.status !== 'Baja' && t.availableStock <= t.minStock;
+        const barColor = t.availableStock === 0 ? 'bg-rose-500' : (isLow ? 'bg-amber-500' : 'bg-emerald-500');
+
+        const statusBadge = {
+          'Disponible': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          'Mantenimiento': 'bg-amber-50 text-amber-700 border-amber-200',
+          'Baja': 'bg-slate-100 text-slate-600 border-slate-200'
+        }[t.status] || 'bg-slate-100 text-slate-700 border-slate-200';
+
+        const canLoan = t.status === 'Disponible' && t.availableStock > 0;
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="font-mono text-xs font-bold bg-slate-100 text-slate-800 px-2 py-1 rounded-md border border-slate-200">${escapeHTML(t.code)}</span>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-900">${escapeHTML(t.name)}</div>
+              <div class="text-xs text-slate-600 line-clamp-1">${escapeHTML(t.description || t.notes || 'Sin descripción')}</div>
+              <div class="text-[11px] text-slate-400">${escapeHTML(t.brand || 'Sin marca registrada')}</div>
+            </td>
+            <td class="px-4 py-3 hidden md:table-cell text-slate-600 whitespace-nowrap">${escapeHTML(t.category)}</td>
+            <td class="px-4 py-3 hidden sm:table-cell text-slate-600 whitespace-nowrap">
+              <i class="fa-solid fa-location-dot text-slate-400 mr-1 text-xs"></i>${escapeHTML(t.location)}
+            </td>
+            <td class="px-4 py-3">
+              <div class="flex items-center justify-between text-xs mb-1">
+                <span class="font-bold text-slate-800">${t.availableStock} / ${t.totalStock}</span>
+                ${isLow ? `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200"><i class="fa-solid fa-triangle-exclamation"></i> Bajo</span>` : `<span class="text-slate-400">Mín: ${t.minStock}</span>`}
+              </div>
+              <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+                <div class="${barColor} h-full rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusBadge}">
+                ${escapeHTML(t.status)}
+              </span>
+            </td>
+            <td class="px-4 py-3 whitespace-nowrap text-right">
+              <div class="inline-flex items-center gap-1.5">
+                <button onclick="openQRModal('${t.id}')" class="px-2 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition inline-flex items-center gap-1 cursor-pointer" title="Ver e imprimir etiqueta QR">
+                  <i class="fa-solid fa-qrcode"></i>
+                  <span class="hidden sm:inline">QR</span>
+                </button>
+                <button onclick="openCheckoutModal('${t.id}')" ${canLoan ? '' : 'disabled'} class="px-2.5 py-1.5 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1 ${canLoan ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}" title="Prestar herramienta">
+                  <i class="fa-solid fa-hand-holding-hand"></i>
+                  <span class="hidden sm:inline">Prestar</span>
+                </button>
+                <button onclick="openToolModal('${t.id}')" class="p-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 transition cursor-pointer" title="Editar">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="promptDeleteTool('${t.id}')" class="p-1.5 rounded-lg text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition cursor-pointer" title="Eliminar">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderCheckouts() {
+      const query = (document.getElementById('loan-search').value || '').trim().toLowerCase();
+      const filtered = state.loans.filter((l) => {
+        return !query ||
+          l.toolName.toLowerCase().includes(query) ||
+          l.toolCode.toLowerCase().includes(query) ||
+          l.employee.toLowerCase().includes(query) ||
+          l.badge.toLowerCase().includes(query) ||
+          l.dept.toLowerCase().includes(query) ||
+          (l.folio || '').toLowerCase().includes(query);
+      });
+
+      const tbody = document.getElementById('checkouts-tbody');
+      const emptyEl = document.getElementById('checkouts-empty');
+
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      const now = Date.now();
+      tbody.innerHTML = filtered.map((l) => {
+        const isOverdue = l.dateDue && new Date(l.dateDue).getTime() < now;
+        const condBadge = l.conditionOut === 'Buena'
+          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+          : 'bg-amber-50 text-amber-700 border-amber-200';
+
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="px-4 py-3 whitespace-nowrap">
+              <div class="font-mono text-xs font-bold text-blue-700">${escapeHTML(l.folio)}</div>
+              <div class="text-xs text-slate-500">${formatDateTime(l.dateOut)}</div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-semibold text-slate-900">${escapeHTML(l.toolName)}</div>
+              <div class="text-xs text-slate-500 font-mono">${escapeHTML(l.toolCode)}${l.workOrder ? ` · OT: ${escapeHTML(l.workOrder)}` : ''}</div>
+            </td>
+            <td class="px-4 py-3 text-center">
+              <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200">${l.qty}</span>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-medium text-slate-900">${escapeHTML(l.employee)}</div>
+              <div class="text-xs text-slate-500">Reloj: ${escapeHTML(l.badge)}</div>
+            </td>
+            <td class="px-4 py-3 hidden md:table-cell text-slate-600">${escapeHTML(l.dept)}</td>
+            <td class="px-4 py-3 hidden lg:table-cell whitespace-nowrap text-xs ${isOverdue ? 'text-rose-600 font-semibold' : 'text-slate-600'}">
+              ${isOverdue ? '<i class="fa-solid fa-clock mr-1"></i>Vencido: ' : ''}${formatDateTime(l.dateDue)}
+            </td>
+            <td class="px-4 py-3 hidden sm:table-cell whitespace-nowrap">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${condBadge}">${escapeHTML(l.conditionOut)}</span>
+            </td>
+            <td class="px-4 py-3 text-right whitespace-nowrap">
+              <button onclick="openReturnModal('${l.id}')" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition shadow-sm cursor-pointer">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>Registrar Devolución</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderHistory() {
+      const query = (document.getElementById('hist-search').value || '').trim().toLowerCase();
+      const typeFilter = document.getElementById('hist-type-filter').value;
+
+      const filtered = state.history.filter((h) => {
+        const matchesType = !typeFilter || h.type === typeFilter;
+        const matchesQuery = !query ||
+          (h.toolName || '').toLowerCase().includes(query) ||
+          (h.toolCode || '').toLowerCase().includes(query) ||
+          (h.employee || '').toLowerCase().includes(query) ||
+          (h.notes || '').toLowerCase().includes(query);
+        return matchesType && matchesQuery;
+      });
+
+      const tbody = document.getElementById('history-tbody');
+      const emptyEl = document.getElementById('history-empty');
+
+      if (!filtered.length) {
+        tbody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      const badgeMap = {
+        'PRÉSTAMO': 'bg-amber-50 text-amber-800 border-amber-200',
+        'DEVOLUCIÓN': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'ALTA': 'bg-blue-50 text-blue-700 border-blue-200',
+        'EDICIÓN': 'bg-slate-100 text-slate-700 border-slate-300',
+        'BAJA': 'bg-rose-50 text-rose-700 border-rose-200',
+        'SALIDA': 'bg-rose-50 text-rose-700 border-rose-200',
+        'ENTRADA': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      };
+
+      tbody.innerHTML = filtered.map((h) => `
+        <tr class="hover:bg-slate-50 transition">
+          <td class="px-4 py-3 whitespace-nowrap text-xs text-slate-600">${formatDateTime(h.date)}</td>
+          <td class="px-4 py-3 whitespace-nowrap">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeMap[h.type] || 'bg-slate-100 text-slate-700'}">
+              ${escapeHTML(h.type)}
+            </span>
+          </td>
+          <td class="px-4 py-3">
+            <div class="font-medium text-slate-900">${escapeHTML(h.toolName)}</div>
+            <div class="text-xs text-slate-500 font-mono">${escapeHTML(h.toolCode)}</div>
+          </td>
+          <td class="px-4 py-3 text-center font-semibold text-slate-700">${h.qty}</td>
+          <td class="px-4 py-3 text-slate-700">${escapeHTML(h.employee)}</td>
+          <td class="px-4 py-3 text-xs text-slate-600 max-w-xs">${escapeHTML(h.notes || '-')}</td>
+        </tr>
+      `).join('');
+    }
+
+    // =========================================================================
+    // TOOL CRUD
+    // =========================================================================
+    function openToolModal(toolId = null) {
+      const form = document.getElementById('form-tool');
+      form.reset();
+      document.getElementById('tool-edit-id').value = toolId || '';
+      const titleEl = document.getElementById('modal-tool-title');
+
+      if (toolId) {
+        const tool = state.tools.find((t) => t.id === toolId);
+        if (!tool) return;
+        titleEl.innerHTML = `<i class="fa-solid fa-pen-to-square text-blue-600"></i><span>Editar Herramienta</span>`;
+        document.getElementById('tool-code').value = tool.code;
+        document.getElementById('tool-name').value = tool.name;
+        document.getElementById('tool-description').value = tool.description || tool.notes || '';
+        document.getElementById('tool-category').value = tool.category;
+        document.getElementById('tool-brand').value = tool.brand || '';
+        document.getElementById('tool-unit').value = tool.unit || 'pza';
+        document.getElementById('tool-location').value = tool.location;
+        document.getElementById('tool-total').value = tool.totalStock;
+        document.getElementById('tool-min').value = tool.minStock;
+        document.getElementById('tool-status').value = tool.status;
+        document.getElementById('tool-notes').value = tool.notes || '';
+      } else {
+        titleEl.innerHTML = `<i class="fa-solid fa-toolbox text-blue-600"></i><span>Agregar Herramienta</span>`;
+        const nextNum = String(state.tools.reduce((m, t) => Math.max(m, parseInt(String(t.code).replace(/\D/g, ''), 10) || 0), 0) + 1).padStart(3, '0');
+        document.getElementById('tool-code').value = `TC-${nextNum}`;
+      }
+      openModal('modal-tool');
+    }
+
+    async function saveTool(e) {
+      e.preventDefault();
+      const v = (id) => document.getElementById(id).value.trim();
+      const editId = v('tool-edit-id');
+      const data = {
+        code: v('tool-code').toUpperCase(), name: v('tool-name'), description: v('tool-description'),
+        category: v('tool-category'), brand: v('tool-brand'), unit: v('tool-unit'), location: v('tool-location'),
+        totalStock: Math.max(0, parseInt(v('tool-total'), 10) || 0),
+        minStock: Math.max(0, parseInt(v('tool-min'), 10) || 0),
+        status: v('tool-status'), notes: v('tool-notes')
+      };
+      const id = editId || 't-' + Date.now();
+      const ok = await mutate(() => {
+        if (state.tools.some((t) => t.code === data.code && t.id !== id)) return 'Ya existe un material con ese código.';
+        const out = state.loans.filter((l) => l.toolId === id).reduce((s, l) => s + l.qty, 0);
+        if (data.totalStock < out) return `Hay ${out} unidades prestadas; el total no puede ser menor.`;
+        const tool = state.tools.find((t) => t.id === id);
+        if (editId && !tool) return 'Ese material ya fue eliminado.';
+        if (tool) Object.assign(tool, data, { availableStock: data.totalStock - out });
+        else state.tools.push({ id, ...data, availableStock: data.totalStock });
+        logHistory(tool ? 'EDICIÓN' : 'ALTA', data.code, data.name, data.totalStock, 'Administrador Tool Crib', `Ubicación: ${data.location}`);
+      });
+      if (!ok) return;
+      closeModal('modal-tool');
+      showToast('Material guardado.');
+      if (!editId) openQRModal(id);
+    }
+
+    function askConfirm(title, message, action) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('confirm-action-btn').onclick = () => { closeModal('modal-confirm'); action(); };
+      openModal('modal-confirm');
+    }
+
+    function promptDeleteTool(toolId) {
+      const tool = state.tools.find((t) => t.id === toolId);
+      if (!tool) return;
+      askConfirm('Eliminar material', `¿Eliminar "${tool.name}" (${tool.code}) del inventario?`, async () => {
+        const ok = await mutate(() => {
+          if (state.loans.some((l) => l.toolId === toolId)) return 'Tiene préstamos activos; registre la devolución primero.';
+          state.tools = state.tools.filter((t) => t.id !== toolId);
+          logHistory('BAJA', tool.code, tool.name, tool.totalStock, 'Administrador Tool Crib', 'Eliminado del inventario.');
+        });
+        if (ok) showToast('Material eliminado.', 'info');
+      });
+    }
+
+    // =========================================================================
+    // QR CODE GENERATION, DOWNLOAD & PRINTING
+    // =========================================================================
+    let currentQRTool = null;
+
+    function buildQRText(tool) {
+      let desc = (tool.description || tool.notes || tool.name || '').trim();
+      // Trim overly long descriptions so QR stays compact and easy for phones to scan
+      if (desc.length > 100) {
+        desc = desc.slice(0, 97).trim() + '...';
+      }
+      return [
+        `MATERIAL: ${(tool.name || '').slice(0, 50)}`,
+        `DESCRIPCION: ${desc}`,
+        `CODIGO: ${tool.code || ''}`,
+        `CATEGORIA: ${tool.category || ''}`,
+        `UBICACION: ${tool.location || ''}`,
+        `UNIDAD: ${tool.unit || 'pza'}`
+      ].join('\n');
+    }
+
+    function renderQRToElement(container, text, size = 124) {
+      container.innerHTML = '';
+      if (typeof qrcode === 'undefined') { container.textContent = 'No se pudo cargar el generador QR'; return; }
+      qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+      const q = qrcode(0, 'M');
+      q.addData(text, 'Byte');
+      q.make();
+      const n = q.getModuleCount(), cell = 8, canvas = document.createElement('canvas');
+      canvas.width = canvas.height = (n + 8) * cell;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#000';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect((c + 4) * cell, (r + 4) * cell, cell, cell);
+      canvas.style.width = canvas.style.height = size + 'px';
+      container.appendChild(canvas);
+    }
+
+    function openQRModal(toolId) {
+      const tool = state.tools.find((t) => t.id === toolId);
+      if (!tool) return;
+      currentQRTool = tool;
+      document.getElementById('qr-tool-name').textContent = tool.name;
+      document.getElementById('qr-tool-description').textContent = tool.description || tool.notes || 'Sin descripción registrada.';
+      document.getElementById('qr-tool-code').textContent = tool.code;
+      document.getElementById('qr-tool-location').textContent = tool.location;
+
+      const container = document.getElementById('qr-code-container');
+      renderQRToElement(container, buildQRText(tool), 120);
+      openModal('modal-qr');
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
+      const words = String(text || '').split(/\s+/);
+      let line = '';
+      let lineCount = 0;
+      for (let i = 0; i < words.length; i++) {
+        const testLine = line ? line + ' ' + words[i] : words[i];
+        if (ctx.measureText(testLine).width > maxWidth && line) {
+          lineCount++;
+          if (lineCount >= maxLines) {
+            ctx.fillText(line + '…', x, y);
+            return y + lineHeight;
+          }
+          ctx.fillText(line, x, y);
+          line = words[i];
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      if (line) {
+        ctx.fillText(line, x, y);
+        return y + lineHeight;
+      }
+      return y;
+    }
+
+    function downloadSingleQR() {
+      if (!currentQRTool) return;
+      const tool = currentQRTool;
+      const qrCanvas = document.querySelector('#qr-code-container canvas');
+      const qrImg = document.querySelector('#qr-code-container img');
+      const filename = `Etiqueta_QR_${tool.code}.png`;
+
+      // Render complete thermal sticker label (80mm x 50mm @ ~300 DPI ratio: 800 x 500 px)
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 500;
+      const ctx = canvas.getContext('2d');
+
+      // White background & crisp black border
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(12, 12, canvas.width - 24, canvas.height - 24);
+
+      const drawLabelText = () => {
+        const textX = 320;
+        const maxW = canvas.width - textX - 40;
+
+        // Header
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 18px Inter, Arial, sans-serif';
+        ctx.fillText('TOOL CRIB · ETIQUETA DE MATERIAL', textX, 64);
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(textX, 76, maxW, 3);
+
+        // Tool Name
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 30px Inter, Arial, sans-serif';
+        const afterNameY = wrapCanvasText(ctx, tool.name, textX, 118, maxW, 36, 2);
+
+        // Description
+        ctx.fillStyle = '#1e293b';
+        ctx.font = '20px Inter, Arial, sans-serif';
+        const desc = tool.description || tool.notes || 'Sin descripción registrada.';
+        wrapCanvasText(ctx, desc, textX, afterNameY + 14, maxW, 28, 4);
+
+        // Bottom divider
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(textX, 385, maxW, 2);
+
+        // Code Badge
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(textX, 405, 190, 52);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 28px monospace';
+        ctx.fillText(tool.code, textX + 18, 441);
+
+        // Location
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold 20px Inter, Arial, sans-serif';
+        wrapCanvasText(ctx, `Ubic: ${tool.location}`, textX + 206, 439, maxW - 206, 24, 1);
+
+        canvas.toBlob((blob) => saveFile(filename, blob), 'image/png');
+      };
+
+      // Draw QR on left side
+      const qrBoxSize = 250;
+      const qrX = 44;
+      const qrY = 125;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(qrX - 6, qrY - 6, qrBoxSize + 12, qrBoxSize + 12);
+
+      if (qrCanvas) {
+        ctx.drawImage(qrCanvas, qrX, qrY, qrBoxSize, qrBoxSize);
+        drawLabelText();
+      } else if (qrImg && qrImg.complete && qrImg.naturalWidth > 0) {
+        try {
+          ctx.drawImage(qrImg, qrX, qrY, qrBoxSize, qrBoxSize);
+          drawLabelText();
+        } catch (err) {
+          showToast('No se pudo exportar la etiqueta completa desde la imagen externa.', 'error');
+        }
+      } else {
+        showToast('No se pudo generar la imagen de la etiqueta QR.', 'error');
+      }
+    }
+
+    function printSingleQR() {
+      if (!currentQRTool) return;
+      const printArea = document.getElementById('print-qr-area');
+      const labelHTML = document.getElementById('qr-single-label').outerHTML;
+      printArea.innerHTML = `<div style="display:flex;justify-content:center;align-items:center;padding:6mm;">${labelHTML}</div>`;
+
+      // Copy canvas image if QRCode rendered a canvas so it always prints crisply
+      const srcCanvas = document.querySelector('#qr-code-container canvas');
+      const destContainer = printArea.querySelector('#qr-code-container');
+      if (srcCanvas && destContainer) {
+        destContainer.innerHTML = `<img src="${srcCanvas.toDataURL('image/png')}" style="width:120px;height:120px;display:block;" alt="QR" />`;
+      }
+
+      window.print();
+      setTimeout(() => { printArea.innerHTML = ''; }, 500);
+    }
+
+    function getFilteredInventoryTools() {
+      const query = (document.getElementById('inv-search').value || '').trim().toLowerCase();
+      const catFilter = document.getElementById('inv-category-filter').value;
+      const statusFilter = document.getElementById('inv-status-filter').value;
+
+      return state.tools.filter((t) => {
+        const matchesQuery = !query ||
+          t.name.toLowerCase().includes(query) ||
+          (t.description || '').toLowerCase().includes(query) ||
+          t.code.toLowerCase().includes(query) ||
+          (t.brand || '').toLowerCase().includes(query) ||
+          (t.location || '').toLowerCase().includes(query);
+        const matchesCat = !catFilter || t.category === catFilter;
+        const isLow = t.status !== 'Baja' && t.availableStock <= t.minStock;
+        const matchesStatus = !statusFilter ||
+          (statusFilter === 'LOW_STOCK' ? isLow : t.status === statusFilter);
+        return matchesQuery && matchesCat && matchesStatus;
+      });
+    }
+
+    function openBulkQRModal() {
+      const tools = getFilteredInventoryTools();
+      if (!tools.length) {
+        showToast('No hay herramientas visibles para generar etiquetas QR.', 'warning');
+        return;
+      }
+
+      const grid = document.getElementById('bulk-qr-grid');
+      grid.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+      grid.innerHTML = tools.map((t, idx) => `
+        <div class="qr-label-card bg-white border-2 border-slate-900 rounded-lg p-3 flex items-center gap-3 text-slate-900">
+          <div id="bulk-qr-item-${idx}" class="bg-white p-1 border border-slate-300 rounded shrink-0 flex items-center justify-center w-[108px] h-[108px]"></div>
+          <div class="flex-1 min-w-0 flex flex-col justify-between self-stretch text-left">
+            <div>
+              <div class="text-[8px] font-extrabold uppercase tracking-widest text-slate-500 border-b border-slate-900 pb-0.5 mb-1">TOOL CRIB · ETIQUETA</div>
+              <h4 class="text-xs font-extrabold text-slate-900 leading-tight line-clamp-2">${escapeHTML(t.name)}</h4>
+              <p class="text-[10px] text-slate-700 leading-snug mt-0.5 line-clamp-2">${escapeHTML(t.description || t.notes || 'Sin descripción')}</p>
+            </div>
+            <div class="pt-1 border-t border-slate-200 flex items-center justify-between gap-2 mt-1">
+              <span class="font-mono text-[11px] font-extrabold bg-slate-900 text-white px-2 py-0.5 rounded shrink-0">${escapeHTML(t.code)}</span>
+              <span class="text-[10px] font-semibold text-slate-700 truncate">${escapeHTML(t.location)}</span>
+            </div>
+          </div>
+        </div>
+      `).join('');
+
+      tools.forEach((t, idx) => {
+        const el = document.getElementById(`bulk-qr-item-${idx}`);
+        if (el) renderQRToElement(el, buildQRText(t), 96);
+      });
+
+      openModal('modal-bulk-qr');
+    }
+
+    function printBulkQR() {
+      const grid = document.getElementById('bulk-qr-grid');
+      const printArea = document.getElementById('print-qr-area');
+      const clone = grid.cloneNode(true);
+
+      // Replace canvases with crisp PNG data URLs for printing
+      const srcCanvases = grid.querySelectorAll('canvas');
+      const destCanvases = clone.querySelectorAll('canvas');
+      srcCanvases.forEach((src, i) => {
+        const dest = destCanvases[i];
+        if (dest && dest.parentNode) {
+          const img = document.createElement('img');
+          img.src = src.toDataURL('image/png');
+          img.style.width = '96px';
+          img.style.height = '96px';
+          img.style.display = 'block';
+          dest.parentNode.replaceChild(img, dest);
+        }
+      });
+
+      printArea.innerHTML = `<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">${clone.innerHTML}</div>`;
+      window.print();
+      setTimeout(() => { printArea.innerHTML = ''; }, 500);
+    }
+
+    // ===== Préstamos y devoluciones =====
+    const val = (id) => document.getElementById(id).value.trim();
+
+    // Debe llamarse dentro de mutate()
+    function lend(toolId, qty, p) {
+      const t = state.tools.find((x) => x.id === toolId);
+      if (!t) return 'Ese material ya no existe.';
+      if (t.status !== 'Disponible') return `No disponible: está en ${t.status}.`;
+      if (!(qty >= 1)) return 'Escriba una cantidad de 1 o más.';
+      if (qty > t.availableStock) return `Solo hay ${t.availableStock} disponibles.`;
+      const folio = 'PR-' + state.nextFolio++;
+      t.availableStock -= qty;
+      state.loans.unshift({ id: 'l-' + Date.now(), folio, toolId, toolCode: t.code, toolName: t.name, qty,
+        employee: p.employee, badge: p.badge, dept: p.dept, workOrder: p.workOrder || '',
+        dateOut: p.dateOut || new Date().toISOString(), dateDue: p.dateDue || '', conditionOut: p.condition || 'Buena' });
+      logHistory('PRÉSTAMO', t.code, t.name, qty, `${p.employee} (#${p.badge})`, `Folio ${folio} · ${p.dept}`);
+    }
+
+    function openCheckoutModal(toolId) {
+      const list = state.tools.filter((t) => t.status === 'Disponible' && t.availableStock > 0);
+      if (!list.length) return showToast('No hay material disponible para préstamo.', 'warning');
+      document.getElementById('form-checkout').reset();
+      document.getElementById('co-tool').innerHTML = list.map((t) => `<option value="${t.id}">${escapeHTML(t.code)} · ${escapeHTML(t.name)}</option>`).join('');
+      if (toolId) document.getElementById('co-tool').value = toolId;
+      document.getElementById('co-date-out').value = toLocalInputValue(new Date());
+      updateCheckoutMaxQty();
+      openModal('modal-checkout');
+    }
+
+    function updateCheckoutMaxQty() {
+      const t = state.tools.find((x) => x.id === val('co-tool'));
+      if (t) document.getElementById('co-qty').max = t.availableStock;
+    }
+
+    async function saveCheckout(e) {
+      e.preventDefault();
+      const iso = (id) => (val(id) ? new Date(val(id)).toISOString() : '');
+      const ok = await mutate(() => lend(val('co-tool'), parseInt(val('co-qty'), 10), {
+        employee: val('co-employee'), badge: val('co-badge'), dept: val('co-dept'), workOrder: val('co-wo'),
+        dateOut: iso('co-date-out'), dateDue: iso('co-date-due'), condition: val('co-cond') }));
+      if (ok) { closeModal('modal-checkout'); showToast('Préstamo registrado.'); }
+    }
+
+    function openReturnModal(loanId) {
+      const l = state.loans.find((x) => x.id === loanId);
+      if (!l) return;
+      document.getElementById('rt-id').value = l.id;
+      document.getElementById('rt-info').textContent = `${l.folio} · ${l.toolName} · ${l.employee} tiene ${l.qty}`;
+      const q = document.getElementById('rt-qty');
+      q.value = l.qty; q.max = l.qty;
+      document.getElementById('rt-notes').value = '';
+      openModal('modal-return');
+    }
+
+    async function saveReturn(e) {
+      e.preventDefault();
+      const id = val('rt-id'), qty = parseInt(val('rt-qty'), 10);
+      const ok = await mutate(() => {
+        const l = state.loans.find((x) => x.id === id);
+        if (!l) return 'Ese préstamo ya se devolvió.';
+        if (!(qty >= 1 && qty <= l.qty)) return `La cantidad debe ser de 1 a ${l.qty}.`;
+        const t = state.tools.find((x) => x.id === l.toolId);
+        if (t) t.availableStock += qty;
+        l.qty -= qty;
+        if (!l.qty) state.loans = state.loans.filter((x) => x.id !== id);
+        logHistory('DEVOLUCIÓN', l.toolCode, l.toolName, qty, `${l.employee} (#${l.badge})`, `Condición: ${val('rt-cond')} ${val('rt-notes')}`);
+      });
+      if (ok) { closeModal('modal-return'); showToast('Devolución registrada.'); }
+    }
+
+    function openResetModal() {
+      askConfirm('Restablecer datos', 'Se borrará el inventario de este navegador y volverán los datos de ejemplo.', () => {
+        state = getDefaultData(); saveState(); renderAll();
+      });
+    }
+
+    // ===== Escáner =====
+    let scannedId = null, camStream = null, camStarting = false;
+    const scanMsg = (t) => { document.getElementById('scan-msg').textContent = t; };
+
+    function selectScanned(text) {
+      const m = String(text).match(/C[OÓ]DIGO:[ \t]*([^\r\n]+)/i);
+      const code = (m ? m[1] : String(text)).trim().toUpperCase();
+      const t = state.tools.find((x) => x.code.toUpperCase() === code);
+      scannedId = t ? t.id : null;
+      document.getElementById('sc-qty').value = 1;
+      scanMsg(t ? `Leído: ${t.code}` : `No hay material con el código "${code.slice(0, 40)}".`);
+      renderScanPanel();
+    }
+
+    function renderScanPanel() {
+      const t = state.tools.find((x) => x.id === scannedId);
+      document.getElementById('scan-panel').classList.toggle('hidden', !t);
+      if (!t) return;
+      document.getElementById('scan-info').innerHTML = `<div class="font-bold text-lg">${escapeHTML(t.name)}</div>
+        <div class="text-sm text-slate-600">${escapeHTML(t.description)}</div>
+        <div class="text-sm font-mono">${escapeHTML(t.code)} · ${escapeHTML(t.location)} · ${escapeHTML(t.status)}</div>
+        <div class="text-2xl font-extrabold mt-1">${t.availableStock} ${escapeHTML(t.unit || 'pza')} disponibles</div>`;
+      document.getElementById('scan-loans').innerHTML = state.loans.filter((l) => l.toolId === t.id).map((l) =>
+        `<button onclick="openReturnModal('${l.id}')" class="block w-full text-left text-sm border border-emerald-600 text-emerald-700 rounded-lg px-3 py-2 cursor-pointer">Devolver: ${escapeHTML(l.employee)} tiene ${l.qty}</button>`).join('');
+    }
+
+    async function scanMove(kind) {
+      const id = scannedId, qty = parseInt(val('sc-qty'), 10);
+      const p = { employee: val('sc-emp'), badge: val('sc-badge'), dept: val('sc-dept') || '-' };
+      if (!(qty >= 1)) return showToast('Escriba una cantidad de 1 o más.', 'warning');
+      if (!p.employee || !p.badge) return showToast('Escriba el nombre y el número de reloj.', 'warning');
+      const ok = await mutate(() => {
+        if (kind === 'loan') return lend(id, qty, p);
+        const t = state.tools.find((x) => x.id === id);
+        if (!t) return 'Ese material ya no existe.';
+        if (kind === 'consume') {
+          if (t.status !== 'Disponible') return `No disponible: está en ${t.status}.`;
+          if (qty > t.availableStock) return `Solo hay ${t.availableStock} disponibles.`;
+        }
+        const d = kind === 'consume' ? -qty : qty;
+        t.totalStock += d; t.availableStock += d;
+        logHistory(kind === 'consume' ? 'SALIDA' : 'ENTRADA', t.code, t.name, qty, `${p.employee} (#${p.badge})`, p.dept);
+      });
+      if (ok) {
+        document.getElementById('sc-qty').value = 1;
+        const t = state.tools.find((x) => x.id === id);
+        scanMsg(`Registrado. Quedan ${t.availableStock} disponibles.`);
+        showToast('Movimiento registrado.');
+      }
+    }
+
+    function decode(source, w, h) {
+      if (typeof jsQR === 'undefined') { scanMsg('No se pudo cargar el lector. Recargue la página.'); return null; }
+      const c = document.createElement('canvas'), k = Math.min(1, 1000 / Math.max(w, h));
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(source, 0, 0, c.width, c.height);
+      const r = jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+      return r && r.data;
+    }
+
+    function scanPhoto(input) {
+      const file = input.files[0];
+      input.value = '';
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const text = decode(img, img.naturalWidth, img.naturalHeight);
+        URL.revokeObjectURL(img.src);
+        if (text) selectScanned(text); else scanMsg('No se encontró un QR. Tome la foto más cerca y con buena luz.');
+      };
+      img.onerror = () => scanMsg('No se pudo abrir la foto.');
+      img.src = URL.createObjectURL(file);
+    }
+
+    function stopCamera() {
+      if (camStream) camStream.getTracks().forEach((t) => t.stop());
+      camStream = null;
+      document.getElementById('cam').classList.add('hidden');
+      document.getElementById('cam-btn').textContent = 'Encender cámara';
+    }
+
+    async function toggleCamera() {
+      if (camStream) return stopCamera();
+      if (camStarting) return;
+      camStarting = true;
+      const video = document.getElementById('cam');
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('CAMERA_UNAVAILABLE');
+        }
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (err) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        if (currentTab !== 'scan') { stream.getTracks().forEach((t) => t.stop()); return; }
+        camStream = stream;
+        video.srcObject = stream;
+        video.classList.remove('hidden');
+        await video.play();
+        document.getElementById('cam-btn').textContent = 'Apagar cámara';
+        scanMsg('Apunte al código QR.');
+        const loop = () => {
+          if (camStream !== stream) return;
+          const text = video.videoWidth ? decode(video, video.videoWidth, video.videoHeight) : null;
+          if (text) { stopCamera(); selectScanned(text); return; }
+          setTimeout(loop, 200);
+        };
+        loop();
+      } catch (e) {
+        stopCamera();
+        scanMsg('No se pudo abrir la cámara (verifique permisos o que esté en HTTPS). Use "Tomar foto del QR" o "Subir imagen QR".');
+      } finally { camStarting = false; }
+    }
+
+    // ===== Exportar =====
+    function exportCSV(name, rows) {
+      const cell = (v) => { let s = String(v == null ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+      saveFile(name, new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' }));
+    }
+    function exportInventoryCSV() {
+      exportCSV('inventario.csv', [['Código', 'Nombre', 'Descripción', 'Categoría', 'Marca', 'Ubicación', 'Unidad', 'Total', 'Disponibles', 'Mínimo', 'Estado'],
+        ...state.tools.map((t) => [t.code, t.name, t.description, t.category, t.brand, t.location, t.unit || 'pza', t.totalStock, t.availableStock, t.minStock, t.status])]);
+    }
+    function exportHistoryCSV() {
+      exportCSV('historial.csv', [['Fecha', 'Tipo', 'Código', 'Material', 'Cantidad', 'Responsable', 'Notas'],
+        ...state.history.map((h) => [formatDateTime(h.date), h.type, h.toolCode, h.toolName, h.qty, h.employee, h.notes])]);
+    }
+
+    // ===== Hoja de etiquetas en PDF (una etiqueta de 80×50 mm por página) =====
+    function downloadBulkPDF() {
+      const tools = getFilteredInventoryTools();
+      const doc = new jspdf.jsPDF({ unit: 'mm', format: [80, 50], orientation: 'l' });
+      tools.forEach((t, i) => {
+        if (i) doc.addPage([80, 50], 'l');
+        const box = document.createElement('div');
+        renderQRToElement(box, buildQRText(t), 120);
+        doc.addImage(box.querySelector('canvas').toDataURL('image/png'), 'PNG', 1, 8, 34, 34);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+        const name = doc.splitTextToSize(t.name, 41).slice(0, 3);
+        doc.text(name, 37, 8);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7);
+        doc.text(doc.splitTextToSize(t.description || '', 41).slice(0, 5), 37, 9 + name.length * 4.2);
+        doc.setFontSize(9);
+        doc.text(t.code, 37, 40);
+        doc.text(doc.splitTextToSize(t.location || '', 41)[0] || '', 37, 45);
+      });
+      saveFile('etiquetas.pdf', doc.output('blob'));
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    switchTab('inventory');
+    initStore();
+  </script>
+
+</body></html>
